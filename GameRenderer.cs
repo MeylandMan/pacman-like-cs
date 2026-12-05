@@ -5,34 +5,22 @@ namespace PacmanClone;
 /// <summary>Dessine l'état du jeu. Tout est vectoriel et mis à l'échelle selon la taille de la fenêtre.</summary>
 public sealed class GameRenderer : IDisposable
 {
-    private const int HudHeight = 36;
+    private const int HudHeight = Display.HudHeight;
     private const int T = Maze.TileSize;
     private const int SpriteSize = T - 4;
 
-    public static Size BaseSize => new(Maze.PixelWidth, Maze.PixelHeight + HudHeight);
-
     private readonly GraphicsPath _walls;
     private readonly Pen _wallPen = new(Color.RoyalBlue, 3f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-    private readonly Font _hudFont = new("Consolas", 14f, FontStyle.Bold);
-    private readonly Font _bannerFont = new("Consolas", 18f, FontStyle.Bold);
-    private readonly Font _hintFont = new("Consolas", 10f, FontStyle.Bold);
-    private readonly StringFormat _centered = new() { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
     private readonly Dictionary<Color, SolidBrush> _brushes = [];
 
     public GameRenderer(Maze maze) => _walls = BuildWallPath(maze);
 
-    public void Draw(Graphics g, Size client, Game game)
+    /// <summary>Dessine dans l'espace logique de <see cref="Display"/> (échelle et fond gérés par la fenêtre).</summary>
+    public void Draw(Graphics g, Game game)
     {
-        g.Clear(Color.Black);
-
-        var size = BaseSize;
-        float scale = Math.Min((float)client.Width / size.Width, (float)client.Height / size.Height);
-        g.TranslateTransform((client.Width - size.Width * scale) / 2f, (client.Height - size.Height * scale) / 2f);
-        g.ScaleTransform(scale, scale);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-
         DrawHud(g, game);
 
+        var state = g.Save();
         g.TranslateTransform(0, HudHeight);
         g.DrawPath(_wallPen, _walls);
         DrawTiles(g, game);
@@ -43,13 +31,13 @@ public sealed class GameRenderer : IDisposable
         }
         DrawPlayer(g, game);
         DrawBanner(g, game);
+        g.Restore(state);
     }
 
     private void DrawHud(Graphics g, Game game)
     {
         var textRect = new RectangleF(8, 0, Maze.PixelWidth / 2f, HudHeight);
-        g.DrawString($"SCORE {game.Score}", _hudFont, Brush(Color.White), textRect,
-            new StringFormat { LineAlignment = StringAlignment.Center });
+        g.DrawString($"SCORE {game.Score}", Ui.Body, Brush(Color.White), textRect, Ui.LeftMiddle);
 
         for (int i = 0; i < game.Lives; i++)
         {
@@ -154,10 +142,10 @@ public sealed class GameRenderer : IDisposable
 
         var rect = new RectangleF(0, 11 * T, Maze.PixelWidth, T);
         g.FillRectangle(Brush(Color.Black), 0, 11 * T, Maze.PixelWidth, hint is null ? T : T * 2);
-        g.DrawString(text, _bannerFont, Brush(color), rect, _centered);
+        g.DrawString(text, Ui.Heading, Brush(color), rect, Ui.Center);
 
         if (hint is not null)
-            g.DrawString(hint, _hintFont, Brush(Color.White), new RectangleF(0, 12 * T, Maze.PixelWidth, T), _centered);
+            g.DrawString(hint, Ui.Small, Brush(Color.White), new RectangleF(0, 12 * T, Maze.PixelWidth, T), Ui.Center);
     }
 
     /// <summary>Dessine le sprite une 2e fois de l'autre côté quand il traverse le tunnel.</summary>
@@ -212,10 +200,6 @@ public sealed class GameRenderer : IDisposable
     {
         _walls.Dispose();
         _wallPen.Dispose();
-        _hudFont.Dispose();
-        _bannerFont.Dispose();
-        _hintFont.Dispose();
-        _centered.Dispose();
         foreach (var brush in _brushes.Values) brush.Dispose();
     }
 }
