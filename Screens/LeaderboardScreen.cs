@@ -63,11 +63,11 @@ public sealed class LeaderboardScreen : IScreen
     {
         switch (key)
         {
-            case Keys.Enter or Keys.Space or Keys.R:
+            case Keys.R when IsResultMode:
                 _host.Navigate(new PlayScreen(_host));
                 break;
-            case Keys.Escape:
-                _host.Quit();
+            case Keys.Enter or Keys.Space or Keys.Escape:
+                _host.Navigate(new MenuScreen(_host));
                 break;
         }
     }
@@ -99,7 +99,7 @@ public sealed class LeaderboardScreen : IScreen
                 break;
         }
 
-        string hint = IsResultMode ? "ENTER / R: play again   ESC: quit" : "ENTER: play   ESC: quit";
+        string hint = IsResultMode ? "R: play again   ENTER: menu" : "ENTER / ESC: back";
         Ui.DrawCentered(g, hint, Ui.Small, Brushes.Gray, Display.BaseSize.Height - 40, 20);
     }
 

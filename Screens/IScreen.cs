@@ -22,5 +22,8 @@ public interface IScreenHost
     /// <summary>Remplace l'écran courant (l'ancien est libéré s'il est IDisposable).</summary>
     void Navigate(IScreen screen);
 
+    /// <summary>Ouvre la fenêtre des paramètres et enregistre les changements si le joueur valide.</summary>
+    void ShowSettings();
+
     void Quit();
 }

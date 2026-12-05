@@ -34,7 +34,7 @@ public sealed class GameForm : Form, IScreenHost
         StartPosition = FormStartPosition.CenterScreen;
 
         Scores = new ScoreRepository(Settings);
-        _screen = new PlayScreen(this);
+        _screen = new MenuScreen(this);
 
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
@@ -45,6 +45,12 @@ public sealed class GameForm : Form, IScreenHost
         var previous = _screen;
         _screen = screen;
         (previous as IDisposable)?.Dispose();
+    }
+
+    public void ShowSettings()
+    {
+        using var dialog = new SettingsForm(Settings);
+        if (dialog.ShowDialog(this) == DialogResult.OK) SettingsStore.Save(Settings);
     }
 
     public void Quit() => Close();

@@ -50,7 +50,7 @@ public sealed class PlayScreen : IScreen, IDisposable
             case Keys.Right or Keys.D: _game.SetDirection(Direction.Right); break;
             case Keys.Enter or Keys.Space: _game.Confirm(); break;
             case Keys.P: _game.TogglePause(); break;
-            case Keys.Escape: _host.Quit(); break;
+            case Keys.Escape: _host.Navigate(new MenuScreen(_host)); break;
         }
     }
 
