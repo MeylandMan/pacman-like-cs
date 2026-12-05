@@ -2,7 +2,7 @@ namespace PacmanClone.Screens;
 
 public sealed class MenuScreen : IScreen
 {
-    private static readonly string[] Items = ["PLAY", "LEADERBOARD", "SETTINGS", "QUIT"];
+    private static readonly string[] Items = ["JOUER", "CLASSEMENT", "PARAMÈTRES", "QUITTER"];
 
     private readonly IScreenHost _host;
     private int _selected;
@@ -35,7 +35,7 @@ public sealed class MenuScreen : IScreen
     public void Draw(Graphics g)
     {
         Ui.DrawCentered(g, "PACMAN", Ui.Title, Brushes.Yellow, 70, 80);
-        Ui.DrawCentered(g, $"Player: {_host.Settings.PlayerName}", Ui.Body, Brushes.Gray, 160, 30);
+        Ui.DrawCentered(g, $"Joueur : {_host.Settings.PlayerName}", Ui.Body, Brushes.Gray, 160, 30);
 
         for (int i = 0; i < Items.Length; i++)
         {
@@ -44,6 +44,6 @@ public sealed class MenuScreen : IScreen
             Ui.DrawCentered(g, text, Ui.Heading, selected ? Brushes.Yellow : Brushes.White, 240 + i * 52, 40);
         }
 
-        Ui.DrawCentered(g, "UP / DOWN: choose   ENTER: select", Ui.Small, Brushes.Gray, Display.BaseSize.Height - 40, 20);
+        Ui.DrawCentered(g, "HAUT / BAS : choisir   ENTRÉE : valider", Ui.Small, Brushes.Gray, Display.BaseSize.Height - 40, 20);
     }
 }

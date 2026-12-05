@@ -76,30 +76,30 @@ public sealed class LeaderboardScreen : IScreen
     {
         if (IsResultMode)
         {
-            Ui.DrawCentered(g, "GAME OVER", Ui.Heading, Brushes.Red, 20, 36);
+            Ui.DrawCentered(g, "PARTIE TERMINÉE", Ui.Heading, Brushes.Red, 20, 36);
             Ui.DrawCentered(g, $"SCORE {_finalScore}", Ui.Body, Brushes.White, 56, 26);
         }
         else
         {
-            Ui.DrawCentered(g, "LEADERBOARD", Ui.Heading, Brushes.Yellow, 30, 40);
+            Ui.DrawCentered(g, "CLASSEMENT", Ui.Heading, Brushes.Yellow, 30, 40);
         }
 
         switch (_state)
         {
             case LoadState.Loading:
-                Ui.DrawCentered(g, "Loading" + new string('.', _ticks / 20 % 4), Ui.Body, Brushes.White, 240, 30);
+                Ui.DrawCentered(g, "Chargement" + new string('.', _ticks / 20 % 4), Ui.Body, Brushes.White, 240, 30);
                 break;
             case LoadState.Failed:
-                Ui.DrawCentered(g, "Database unavailable", Ui.Body, Brushes.OrangeRed, 220, 30);
-                Ui.DrawCentered(g, "Check that MySQL is running in XAMPP", Ui.Small, Brushes.White, 256, 20);
-                Ui.DrawCentered(g, "and that the settings are correct.", Ui.Small, Brushes.White, 276, 20);
+                Ui.DrawCentered(g, "Base de données indisponible", Ui.Body, Brushes.OrangeRed, 220, 30);
+                Ui.DrawCentered(g, "Vérifiez que MySQL est lancé dans XAMPP", Ui.Small, Brushes.White, 256, 20);
+                Ui.DrawCentered(g, "et que les paramètres sont corrects.", Ui.Small, Brushes.White, 276, 20);
                 break;
             case LoadState.Loaded:
                 DrawRows(g);
                 break;
         }
 
-        string hint = IsResultMode ? "R: play again   ENTER: menu" : "ENTER / ESC: back";
+        string hint = IsResultMode ? "R : rejouer   ENTRÉE : menu" : "ENTRÉE / ÉCHAP : retour";
         Ui.DrawCentered(g, hint, Ui.Small, Brushes.Gray, Display.BaseSize.Height - 40, 20);
     }
 
@@ -107,16 +107,16 @@ public sealed class LeaderboardScreen : IScreen
     {
         if (_rank is { } rank)
         {
-            Ui.DrawCentered(g, $"YOU ARE #{rank.Position} OF {rank.Total}", Ui.Body, Brushes.Yellow, 86, 30);
+            Ui.DrawCentered(g, $"VOUS ÊTES #{rank.Position} SUR {rank.Total}", Ui.Body, Brushes.Yellow, 86, 30);
         }
         else if (IsResultMode)
         {
-            Ui.DrawCentered(g, "No score recorded", Ui.Body, Brushes.Gray, 86, 30);
+            Ui.DrawCentered(g, "Aucun score enregistré", Ui.Body, Brushes.Gray, 86, 30);
         }
 
         if (_top.Count == 0)
         {
-            Ui.DrawCentered(g, "No scores yet. Be the first!", Ui.Body, Brushes.White, 240, 30);
+            Ui.DrawCentered(g, "Aucun score. Soyez le premier !", Ui.Body, Brushes.White, 240, 30);
             return;
         }
 

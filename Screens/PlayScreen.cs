@@ -2,7 +2,7 @@ namespace PacmanClone.Screens;
 
 public sealed class PlayScreen : IScreen, IDisposable
 {
-    private const int GameOverDelayTicks = 120; // laisse voir la bannière "GAME OVER" avant le classement
+    private const int GameOverDelayTicks = 120; // laisse voir la bannière "PARTIE TERMINÉE" avant le classement
 
     private readonly IScreenHost _host;
     private readonly Game _game = new();

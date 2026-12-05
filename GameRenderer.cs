@@ -38,7 +38,7 @@ public sealed class GameRenderer : IDisposable
     {
         var textRect = new RectangleF(8, 0, Maze.PixelWidth / 2f, HudHeight);
         g.DrawString($"SCORE {game.Score}", Ui.Body, Brush(Color.White), textRect, Ui.LeftMiddle);
-        Ui.DrawCentered(g, $"HI {Math.Max(highScore, game.Score)}", Ui.Body, Brush(Color.Gold), 0, HudHeight);
+        Ui.DrawCentered(g, $"RECORD {Math.Max(highScore, game.Score)}", Ui.Body, Brush(Color.Gold), 0, HudHeight);
 
         for (int i = 0; i < game.Lives; i++)
         {
@@ -135,7 +135,7 @@ public sealed class GameRenderer : IDisposable
         {
             _ when game.IsPaused => ("PAUSE", Color.White, "P pour reprendre"),
             GameState.Ready => ("PRÊT !", Color.Yellow, null),
-            GameState.GameOver => ("GAME OVER", Color.Red, null),
+            GameState.GameOver => ("PARTIE TERMINÉE", Color.Red, null),
             GameState.Won => ("NIVEAU TERMINÉ", Color.LimeGreen, "Entrée pour continuer"),
             _ => ((string?)null, Color.White, null),
         };
