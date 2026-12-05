@@ -4,16 +4,29 @@ namespace PacmanClone.Data;
 
 public sealed record ScoreEntry(long Id, string PlayerName, int Score);
 
+/// <summary>Résultat de l'enregistrement : la ligne du joueur, son meilleur score, et s'il vient d'être battu.</summary>
+public sealed record SavedScore(long Id, int BestScore, bool IsNewBest);
+
 /// <summary>Position d'un score dans le classement (1 = meilleur) sur le nombre total de scores.</summary>
 public sealed record PlayerRank(int Position, int Total);
 
 /// <summary>
 /// Accès MySQL/MariaDB (XAMPP). La base et la table sont créées au besoin à chaque connexion.
+/// Un seul score par joueur (nom unique, insensible à la casse) : on conserve son meilleur.
 /// Le classement trie par score décroissant puis par id croissant : à score égal, le plus ancien passe devant.
 /// </summary>
-public sealed class ScoreRepository(AppSettings settings)
+public sealed class ScoreRepository(AppSettings settings, string databaseName = ScoreRepository.DefaultDatabaseName)
 {
-    private const string DatabaseName = "pacman_clone";
+    public const string DefaultDatabaseName = "pacman_clone";
+
+    private const string UniqueNameIndex = "uq_scores_player";
+
+    // Bases créées avant l'unicité du nom : on ne garde que le meilleur score de chaque joueur
+    // (à égalité, la ligne la plus ancienne), puis on pose la contrainte.
+    private const string DeduplicateSql = """
+        DELETE s FROM scores s JOIN scores o
+            ON o.player_name = s.player_name AND (o.score > s.score OR (o.score = s.score AND o.id < s.id))
+        """;
 
     private const string CreateTableSql = """
         CREATE TABLE IF NOT EXISTS scores (
@@ -21,9 +34,12 @@ public sealed class ScoreRepository(AppSettings settings)
             player_name VARCHAR(16) NOT NULL,
             score INT NOT NULL,
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE INDEX uq_scores_player (player_name),
             INDEX idx_scores_score (score)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """;
+
+    private string? _preparedFor;
 
     /// <summary>Vérifie que le serveur répond et que le schéma est prêt. Lève une exception sinon.</summary>
     public async Task PingAsync()
@@ -31,16 +47,33 @@ public sealed class ScoreRepository(AppSettings settings)
         await using var connection = await OpenAsync();
     }
 
-    /// <summary>Enregistre un score et renvoie son id.</summary>
-    public async Task<long> AddScoreAsync(string playerName, int score)
+    /// <summary>
+    /// Enregistre le score du joueur : crée sa ligne, ou met à jour son score s'il fait mieux
+    /// que son meilleur précédent (un moins bon score ne l'écrase jamais).
+    /// </summary>
+    public async Task<SavedScore> SaveScoreAsync(string playerName, int score)
     {
+        string name = AppSettings.NormalizeName(playerName);
         await using var connection = await OpenAsync();
-        await using var command = new MySqlCommand(
-            "INSERT INTO scores (player_name, score) VALUES (@name, @score)", connection);
-        command.Parameters.AddWithValue("@name", AppSettings.NormalizeName(playerName));
-        command.Parameters.AddWithValue("@score", score);
-        await command.ExecuteNonQueryAsync();
-        return command.LastInsertedId;
+
+        int? previousBest;
+        await using (var select = new MySqlCommand("SELECT score FROM scores WHERE player_name = @name", connection))
+        {
+            select.Parameters.AddWithValue("@name", name);
+            previousBest = await select.ExecuteScalarAsync() is { } value and not DBNull ? Convert.ToInt32(value) : null;
+        }
+
+        // "id = LAST_INSERT_ID(id)" rend l'id de la ligne existante lisible via LastInsertedId.
+        await using var upsert = new MySqlCommand("""
+            INSERT INTO scores (player_name, score) VALUES (@name, @score)
+            ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), score = GREATEST(score, VALUES(score))
+            """, connection);
+        upsert.Parameters.AddWithValue("@name", name);
+        upsert.Parameters.AddWithValue("@score", score);
+        await upsert.ExecuteNonQueryAsync();
+
+        int best = Math.Max(score, previousBest ?? score);
+        return new SavedScore((long)upsert.LastInsertedId, best, IsNewBest: previousBest is null || score > previousBest);
     }
 
     public async Task<IReadOnlyList<ScoreEntry>> GetTopAsync(int count)
@@ -95,16 +128,43 @@ public sealed class ScoreRepository(AppSettings settings)
         try
         {
             await connection.OpenAsync();
-            await ExecuteAsync(connection, $"CREATE DATABASE IF NOT EXISTS `{DatabaseName}` CHARACTER SET utf8mb4");
-            await connection.ChangeDatabaseAsync(DatabaseName);
-            await ExecuteAsync(connection, CreateTableSql);
+
+            // Le schéma n'est vérifié qu'une fois par connexion configurée ; un échec relance la vérification.
+            if (_preparedFor != builder.ConnectionString)
+            {
+                await ExecuteAsync(connection, $"CREATE DATABASE IF NOT EXISTS `{databaseName}` CHARACTER SET utf8mb4");
+                await connection.ChangeDatabaseAsync(databaseName);
+                await EnsureTableAsync(connection);
+                _preparedFor = builder.ConnectionString;
+            }
+            else
+            {
+                await connection.ChangeDatabaseAsync(databaseName);
+            }
+
             return connection;
         }
         catch
         {
+            _preparedFor = null;
             await connection.DisposeAsync();
             throw;
         }
+    }
+
+    private async Task EnsureTableAsync(MySqlConnection connection)
+    {
+        await ExecuteAsync(connection, CreateTableSql);
+
+        await using var check = new MySqlCommand("""
+            SELECT COUNT(*) FROM information_schema.statistics
+            WHERE table_schema = DATABASE() AND table_name = 'scores' AND index_name = @index
+            """, connection);
+        check.Parameters.AddWithValue("@index", UniqueNameIndex);
+        if (Convert.ToInt32(await check.ExecuteScalarAsync()) > 0) return;
+
+        await ExecuteAsync(connection, DeduplicateSql);
+        await ExecuteAsync(connection, $"ALTER TABLE scores ADD UNIQUE INDEX {UniqueNameIndex} (player_name)");
     }
 
     private static async Task ExecuteAsync(MySqlConnection connection, string sql)
