@@ -2,19 +2,43 @@ namespace PacmanClone.Screens;
 
 public sealed class PlayScreen : IScreen, IDisposable
 {
+    private const int GameOverDelayTicks = 120; // laisse voir la bannière "GAME OVER" avant le classement
+
     private readonly IScreenHost _host;
     private readonly Game _game = new();
     private readonly GameRenderer _renderer;
+
+    private int _highScore;
+    private int _gameOverTicks;
 
     public PlayScreen(IScreenHost host)
     {
         _host = host;
         _renderer = new GameRenderer(_game.Maze);
+        _ = LoadHighScoreAsync();
     }
 
-    public void Update() => _game.Update();
+    private async Task LoadHighScoreAsync()
+    {
+        try
+        {
+            _highScore = await _host.Scores.GetBestScoreAsync();
+        }
+        catch (Exception)
+        {
+            // Base injoignable : on joue quand même, le high score reste à 0.
+        }
+    }
 
-    public void Draw(Graphics g) => _renderer.Draw(g, _game);
+    public void Update()
+    {
+        _game.Update();
+
+        if (_game.State == GameState.GameOver && ++_gameOverTicks >= GameOverDelayTicks)
+            _host.Navigate(new LeaderboardScreen(_host, _game.Score));
+    }
+
+    public void Draw(Graphics g) => _renderer.Draw(g, _game, _highScore);
 
     public void OnKeyDown(Keys key)
     {

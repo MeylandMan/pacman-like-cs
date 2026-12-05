@@ -16,9 +16,9 @@ public sealed class GameRenderer : IDisposable
     public GameRenderer(Maze maze) => _walls = BuildWallPath(maze);
 
     /// <summary>Dessine dans l'espace logique de <see cref="Display"/> (échelle et fond gérés par la fenêtre).</summary>
-    public void Draw(Graphics g, Game game)
+    public void Draw(Graphics g, Game game, int highScore)
     {
-        DrawHud(g, game);
+        DrawHud(g, game, highScore);
 
         var state = g.Save();
         g.TranslateTransform(0, HudHeight);
@@ -34,10 +34,11 @@ public sealed class GameRenderer : IDisposable
         g.Restore(state);
     }
 
-    private void DrawHud(Graphics g, Game game)
+    private void DrawHud(Graphics g, Game game, int highScore)
     {
         var textRect = new RectangleF(8, 0, Maze.PixelWidth / 2f, HudHeight);
         g.DrawString($"SCORE {game.Score}", Ui.Body, Brush(Color.White), textRect, Ui.LeftMiddle);
+        Ui.DrawCentered(g, $"HI {Math.Max(highScore, game.Score)}", Ui.Body, Brush(Color.Gold), 0, HudHeight);
 
         for (int i = 0; i < game.Lives; i++)
         {
@@ -134,7 +135,7 @@ public sealed class GameRenderer : IDisposable
         {
             _ when game.IsPaused => ("PAUSE", Color.White, "P pour reprendre"),
             GameState.Ready => ("PRÊT !", Color.Yellow, null),
-            GameState.GameOver => ("GAME OVER", Color.Red, "Entrée pour rejouer"),
+            GameState.GameOver => ("GAME OVER", Color.Red, null),
             GameState.Won => ("NIVEAU TERMINÉ", Color.LimeGreen, "Entrée pour continuer"),
             _ => ((string?)null, Color.White, null),
         };

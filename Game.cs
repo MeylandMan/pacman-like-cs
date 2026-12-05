@@ -59,11 +59,10 @@ public sealed class Game
         if (State is GameState.Playing or GameState.Ready) IsPaused = !IsPaused;
     }
 
-    /// <summary>Entrée : rejouer après une défaite, ou passer au niveau suivant après une victoire.</summary>
+    /// <summary>Entrée : passer au niveau suivant après une victoire.</summary>
     public void Confirm()
     {
-        if (State == GameState.GameOver) NewGame();
-        else if (State == GameState.Won) NewLevel();
+        if (State == GameState.Won) NewLevel();
     }
 
     public void Update()
