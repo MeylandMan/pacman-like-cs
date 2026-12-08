@@ -1,4 +1,6 @@
-using MySqlConnector;
+using System.Net.Http;
+using System.Text;
+using System.Web.Script.Serialization;
 
 namespace PacmanClone.Data;
 
@@ -11,102 +13,55 @@ public sealed record SavedScore(long Id, int BestScore, bool IsNewBest);
 public sealed record PlayerRank(int Position, int Total);
 
 /// <summary>
-/// Accès à la base MySQL partagée. Le schéma est créé à part (Data/schema.sql).
+/// Accès au classement partagé par l'API HTTP (dossier api/), seule à connaître la base.
 /// Un seul score par joueur (nom unique, insensible à la casse) : on conserve son meilleur.
 /// Le classement trie par score décroissant puis par id croissant : à score égal, le plus ancien passe devant.
 /// </summary>
 public sealed class ScoreRepository
 {
+    private const string ApiUrl = "https://leaderboard-api-production-e3fcdc7a.up.railway.app";
+
+    private static readonly HttpClient Http = new() { BaseAddress = new Uri(ApiUrl), Timeout = TimeSpan.FromSeconds(10) };
+    private static readonly JavaScriptSerializer Json = new();
+
     /// <summary>
     /// Enregistre le score du joueur : crée sa ligne, ou met à jour son score s'il fait mieux
     /// que son meilleur précédent (un moins bon score ne l'écrase jamais).
     /// </summary>
     public async Task<SavedScore> SaveScoreAsync(string playerName, int score)
     {
-        string name = AppSettings.NormalizeName(playerName);
-        await using var connection = await OpenAsync();
-
-        int? previousBest;
-        await using (var select = new MySqlCommand("SELECT score FROM scores WHERE player_name = @name", connection))
-        {
-            select.Parameters.AddWithValue("@name", name);
-            previousBest = await select.ExecuteScalarAsync() is { } value and not DBNull ? Convert.ToInt32(value) : null;
-        }
-
-        // "id = LAST_INSERT_ID(id)" rend l'id de la ligne existante lisible via LastInsertedId.
-        await using var upsert = new MySqlCommand("""
-            INSERT INTO scores (player_name, score) VALUES (@name, @score)
-            ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), score = GREATEST(score, VALUES(score))
-            """, connection);
-        upsert.Parameters.AddWithValue("@name", name);
-        upsert.Parameters.AddWithValue("@score", score);
-        await upsert.ExecuteNonQueryAsync();
-
-        int best = Math.Max(score, previousBest ?? score);
-        return new SavedScore((long)upsert.LastInsertedId, best, IsNewBest: previousBest is null || score > previousBest);
+        var body = Json.Serialize(new { name = AppSettings.NormalizeName(playerName), score });
+        using var content = new StringContent(body, Encoding.UTF8, "application/json");
+        using var response = await Http.PostAsync("/scores", content);
+        var saved = Object(await ReadAsync(response));
+        return new SavedScore(Convert.ToInt64(saved["id"]), Convert.ToInt32(saved["bestScore"]), Convert.ToBoolean(saved["isNewBest"]));
     }
 
-    public async Task<IReadOnlyList<ScoreEntry>> GetTopAsync(int count)
-    {
-        await using var connection = await OpenAsync();
-        await using var command = new MySqlCommand(
-            "SELECT id, player_name, score FROM scores ORDER BY score DESC, id ASC LIMIT @count", connection);
-        command.Parameters.AddWithValue("@count", count);
-
-        var entries = new List<ScoreEntry>();
-        await using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-            entries.Add(new ScoreEntry(reader.GetInt64(0), reader.GetString(1), reader.GetInt32(2)));
-        return entries;
-    }
+    public async Task<IReadOnlyList<ScoreEntry>> GetTopAsync(int count) =>
+        ((object[])await GetAsync($"/scores?count={count}"))
+            .Select(Object)
+            .Select(e => new ScoreEntry(Convert.ToInt64(e["id"]), (string)e["playerName"], Convert.ToInt32(e["score"])))
+            .ToList();
 
     public async Task<PlayerRank> GetRankAsync(long scoreId)
     {
-        await using var connection = await OpenAsync();
-        await using var command = new MySqlCommand("""
-            SELECT
-                (SELECT COUNT(*) FROM scores s JOIN scores me ON me.id = @id
-                 WHERE s.score > me.score OR (s.score = me.score AND s.id < me.id)) + 1,
-                (SELECT COUNT(*) FROM scores)
-            """, connection);
-        command.Parameters.AddWithValue("@id", scoreId);
-
-        await using var reader = await command.ExecuteReaderAsync();
-        await reader.ReadAsync();
-        return new PlayerRank(Convert.ToInt32(reader.GetValue(0)), Convert.ToInt32(reader.GetValue(1)));
+        var rank = Object(await GetAsync($"/rank/{scoreId}"));
+        return new PlayerRank(Convert.ToInt32(rank["position"]), Convert.ToInt32(rank["total"]));
     }
 
-    public async Task<int> GetBestScoreAsync()
+    public async Task<int> GetBestScoreAsync() => Convert.ToInt32(Object(await GetAsync("/best"))["best"]);
+
+    private static async Task<object> GetAsync(string path)
     {
-        await using var connection = await OpenAsync();
-        await using var command = new MySqlCommand("SELECT COALESCE(MAX(score), 0) FROM scores", connection);
-        return Convert.ToInt32(await command.ExecuteScalarAsync());
+        using var response = await Http.GetAsync(path);
+        return await ReadAsync(response);
     }
 
-    private static async Task<MySqlConnection> OpenAsync()
+    private static async Task<object> ReadAsync(HttpResponseMessage response)
     {
-        var credentials = DbSecrets.Load();
-        var builder = new MySqlConnectionStringBuilder
-        {
-            Server = credentials.Host,
-            Port = credentials.Port,
-            UserID = credentials.User,
-            Password = credentials.Password,
-            Database = credentials.Database,
-            SslMode = MySqlSslMode.Required,
-            ConnectionTimeout = 10,
-        };
-
-        var connection = new MySqlConnection(builder.ConnectionString);
-        try
-        {
-            await connection.OpenAsync();
-            return connection;
-        }
-        catch
-        {
-            await connection.DisposeAsync();
-            throw;
-        }
+        response.EnsureSuccessStatusCode();
+        return Json.DeserializeObject(await response.Content.ReadAsStringAsync());
     }
+
+    private static Dictionary<string, object> Object(object value) => (Dictionary<string, object>)value;
 }

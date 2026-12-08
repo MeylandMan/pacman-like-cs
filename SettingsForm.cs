@@ -14,6 +14,7 @@ public sealed class SettingsForm : Form
         _settings = settings;
 
         Text = "Paramètres";
+        Font = SystemFonts.MessageBoxFont;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;

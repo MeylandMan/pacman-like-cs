@@ -90,11 +90,11 @@ public sealed class Ghost : Entity
 
         if (target is not { } t) return options[_rng.Next(options.Count)];
 
-        return options.MinBy(d =>
+        return options.OrderBy(d =>
         {
             var (dx, dy) = d.Delta();
             int ox = Col + dx - t.X, oy = Row + dy - t.Y;
             return ox * ox + oy * oy;
-        });
+        }).First();
     }
 }

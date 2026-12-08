@@ -12,7 +12,7 @@ public sealed class AppSettings
     public static string NormalizeName(string? name)
     {
         name = (name ?? "").Trim();
-        if (name.Length > MaxNameLength) name = name[..MaxNameLength];
+        if (name.Length > MaxNameLength) name = name.Substring(0, MaxNameLength);
         return name.Length == 0 ? DefaultName : name;
     }
 
