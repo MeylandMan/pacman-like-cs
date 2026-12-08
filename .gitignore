@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# Accès à la base du classement
+db.secrets.json
+
 # User-specific files
 *.rsuser
 *.suo

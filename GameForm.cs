@@ -19,7 +19,7 @@ public sealed class GameForm : Form, IScreenHost
     private double _accumulatorMs;
 
     public AppSettings Settings { get; } = SettingsStore.Load();
-    public ScoreRepository Scores { get; }
+    public ScoreRepository Scores { get; } = new();
 
     public GameForm()
     {
@@ -33,7 +33,6 @@ public sealed class GameForm : Form, IScreenHost
         ClientSize = new Size((int)(baseSize.Width * 1.25f * dpiScale), (int)(baseSize.Height * 1.25f * dpiScale));
         StartPosition = FormStartPosition.CenterScreen;
 
-        Scores = new ScoreRepository(Settings);
         _screen = new MenuScreen(this);
 
         _timer.Tick += (_, _) => Tick();

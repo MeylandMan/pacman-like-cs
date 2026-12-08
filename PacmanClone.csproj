@@ -13,4 +13,6 @@
     <PackageReference Include="MySqlConnector" Version="3.0.0" />
   </ItemGroup>
 
+  <Import Project="Build\DbSecrets.targets" />
+
 </Project>

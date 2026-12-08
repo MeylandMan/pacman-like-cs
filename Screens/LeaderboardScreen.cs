@@ -52,7 +52,7 @@ public sealed class LeaderboardScreen : IScreen
         }
         catch (Exception)
         {
-            // Base injoignable (XAMPP éteint, mauvais réglages...) : l'écran l'indique, sans faire planter le jeu.
+            // Base injoignable : l'écran l'indique, sans faire planter le jeu.
             _state = LoadState.Failed;
         }
     }
@@ -91,8 +91,7 @@ public sealed class LeaderboardScreen : IScreen
                 break;
             case LoadState.Failed:
                 Ui.DrawCentered(g, "Base de données indisponible", Ui.Body, Brushes.OrangeRed, 220, 30);
-                Ui.DrawCentered(g, "Vérifiez que MySQL est lancé dans XAMPP", Ui.Small, Brushes.White, 256, 20);
-                Ui.DrawCentered(g, "et que les paramètres sont corrects.", Ui.Small, Brushes.White, 276, 20);
+                Ui.DrawCentered(g, "Vérifiez votre connexion Internet.", Ui.Small, Brushes.White, 256, 20);
                 break;
             case LoadState.Loaded:
                 DrawRows(g);
