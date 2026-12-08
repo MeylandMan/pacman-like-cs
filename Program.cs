@@ -1,4 +1,5 @@
 using PacmanClone;
 
-ApplicationConfiguration.Initialize();
+Application.EnableVisualStyles();
+Application.SetCompatibleTextRenderingDefault(false);
 Application.Run(new GameForm());

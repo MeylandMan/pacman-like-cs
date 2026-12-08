@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Web.Script.Serialization;
 
 namespace PacmanClone.Data;
 
@@ -8,7 +8,7 @@ public static class SettingsStore
     private static readonly string FilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PacmanClone", "settings.json");
 
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private static readonly JavaScriptSerializer Json = new();
 
     public static AppSettings Load()
     {
@@ -17,11 +17,11 @@ public static class SettingsStore
         {
             if (File.Exists(FilePath))
             {
-                var saved = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath));
+                var saved = Json.Deserialize<AppSettings>(File.ReadAllText(FilePath));
                 if (saved is not null) settings.CopyFrom(saved);
             }
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException or UnauthorizedAccessException)
         {
             // Fichier illisible ou corrompu : on repart des valeurs par défaut.
         }
@@ -32,6 +32,6 @@ public static class SettingsStore
     public static void Save(AppSettings settings)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(settings, JsonOptions));
+        File.WriteAllText(FilePath, Json.Serialize(settings));
     }
 }
